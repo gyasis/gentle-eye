@@ -88,7 +88,10 @@ number in the model name, with the unversioned `-latest` aliases ahead.
 **Result fields.** `model_used` is the bare model name (`minimax-m3:cloud`), so
 it can be compared with `==`. For video on Ollama, `frames_analyzed` is the
 number of frames the model was shown and `sheets` the number of contact sheets
-they were tiled onto; both are absent where they do not apply.
+they were tiled onto; both are absent where they do not apply. A video goes to
+Ollama as separate time-stamped frames; `GENTLE_EYE_OLLAMA_SHEETS=1` tiles them
+into 4 x 3 contact sheets instead (denser sampling, but most models then misread
+the row-to-row step as downward motion).
 
 ### Gemini spend: usage log and burst cap
 

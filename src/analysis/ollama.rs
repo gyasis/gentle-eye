@@ -44,9 +44,10 @@ const MULTI_FRAMES_CLOUD: usize = 48;
 const MULTI_MAX_FPS: f64 = 2.0;
 /// Frames are smaller (and JPEG) in multi-frame mode: dozens of them travel in one request.
 const MULTI_FRAME_EDGE: u32 = 768;
-/// CONTACT-SHEET mode (default for multi-frame; user idea 2026-10-02): many frames, time-stamped, tiled into a
-/// few grid images. Denser sampling (fast events like a pop land on a frame) with FEWER, larger images per call.
-/// `GENTLE_EYE_OLLAMA_SHEETS=0` sends separate frames instead.
+/// CONTACT-SHEET mode (opt-in, `GENTLE_EYE_OLLAMA_SHEETS=1`): many frames, time-stamped, tiled into a few grid
+/// images. Denser sampling (fast events like a pop land on a frame) with FEWER, larger images per call. Off by
+/// default: most vision models read the step from one grid row to the next as downward motion, so a straight
+/// horizontal move comes back as a diagonal. Separate frames keep direction right.
 const SHEET_COLS: u32 = 4;
 const SHEET_ROWS: u32 = 3;
 const SHEET_TILE_W: u32 = 480;
@@ -61,7 +62,7 @@ const SHEET_FONTS: &[&str] = &[
 ];
 
 fn sheets_enabled() -> bool {
-    std::env::var("GENTLE_EYE_OLLAMA_SHEETS").map(|v| v.trim() != "0").unwrap_or(true)
+    std::env::var("GENTLE_EYE_OLLAMA_SHEETS").map(|v| v.trim() == "1").unwrap_or(false)
 }
 
 /// Tile frames into contact sheets (SHEET_COLS x SHEET_ROWS, read left-to-right, top-to-bottom), each tile stamped
@@ -1032,15 +1033,15 @@ mod result_shape_tests {
         }
         let url = stub_ollama(r#"{"response":"a test card","eval_count":7}"#).await;
 
-        // A `:cloud` model takes the contact-sheet path.
+        // A `:cloud` model takes the multi-frame path, as separate frames (no contact sheets by default).
         let result = stub_provider("minimax-m3:cloud", url.clone())
             .analyze_video(&clip, "what happens?", None)
             .await
             .unwrap();
         assert_eq!(result.model_used, "minimax-m3:cloud");
-        let frames = result.frames_analyzed.expect("the sheet path reports its frame count");
+        let frames = result.frames_analyzed.expect("the multi-frame path reports its frame count");
         assert!(frames >= 2, "{frames}");
-        assert!(result.sheets.expect("the sheet path reports its sheet count") >= 1);
+        assert_eq!(result.sheets, None);
         let json = serde_json::to_value(&result).unwrap();
         assert_eq!(json["model_used"], "minimax-m3:cloud");
         assert_eq!(json["frames_analyzed"], frames);
